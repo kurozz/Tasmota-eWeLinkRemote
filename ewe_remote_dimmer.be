@@ -16,7 +16,7 @@ class State
     var action
     var seq
     var time
-    
+
     def init()
         self.button = -1
         self.deviceId = -1
@@ -63,13 +63,13 @@ class ewe_helpers
                 'stats_enabled': false
             }
         }
-        
+
         try
             var f = open("ewe_config.json", "r")
             var config = json.load(f.read())
             f.close()
             return config
-        except .. 
+        except ..
             ewe_helpers.write_config(default_config)
             return default_config
         end
@@ -101,7 +101,7 @@ class ewe_helpers
         config['mqtt']['topic_template'] = template ? template : ''
         ewe_helpers.write_config(config)
     end
-    
+
     static def get_topic_config()
         var config = ewe_helpers.read_config()
         if !config['mqtt'] return {'mode': 0, 'template': ''} end
@@ -115,7 +115,7 @@ class ewe_helpers
         var config = ewe_helpers.read_config()
         if !config['devices'] return false end
         if !config['devices'].contains(deviceId) return false end
-        
+
         config['devices'].remove(deviceId)
         ewe_helpers.write_config(config)
         return true
@@ -129,51 +129,51 @@ class ewe_helpers
     static def get_button_bindings(deviceId, button)
         var config = ewe_helpers.read_config()
         if !config['devices'] || !config['devices'].contains(deviceId) return [] end
-        
+
         var device = config['devices'][deviceId]
         if !device.contains('bindings') return [] end
-        
+
         var button_key = 'button' + str(button)
         if !device['bindings'].contains(button_key) return [] end
-        
+
         return device['bindings'][button_key]
     end
 
     static def add_binding(deviceId, button, relay, actions, output_type, dimmer_params)
         var config = ewe_helpers.read_config()
         if !config['devices'] || !config['devices'].contains(deviceId) return false end
-        
+
         var device = config['devices'][deviceId]
         if !device.contains('bindings')
             device['bindings'] = {}
         end
-        
+
         var button_key = 'button' + str(button)
         if !device['bindings'].contains(button_key)
             device['bindings'][button_key] = []
         end
-        
+
         var binding = {
             'relay': relay,
             'actions': actions,
             'output_type': output_type
         }
-        
+
         if output_type == 'dimmer'
             if dimmer_params == nil
                 dimmer_params = {'step': 20, 'min': 0, 'max': 100}
             end
             binding['dimmer_params'] = dimmer_params
         end
-        
+
         device['bindings'][button_key].push(binding)
-    
+
         if output_type == 'dimmer'
             print(format('DBG: Added binding with params: %s', json.dump(binding['dimmer_params'])))
         else
             print('DBG: Added relay binding')
         end
-        
+
         ewe_helpers.write_config(config)
         return true
     end
@@ -181,13 +181,13 @@ class ewe_helpers
     static def remove_binding(deviceId, button, relay)
         var config = ewe_helpers.read_config()
         if !config['devices'] || !config['devices'].contains(deviceId) return false end
-        
+
         var device = config['devices'][deviceId]
         if !device.contains('bindings') return false end
-        
+
         var button_key = 'button' + str(button)
         if !device['bindings'].contains(button_key) return false end
-        
+
         var bindings = device['bindings'][button_key]
         var idx = -1
         for i: 0..size(bindings)-1
@@ -196,7 +196,7 @@ class ewe_helpers
                 break
             end
         end
-        
+
         if idx >= 0
             bindings.remove(idx)
             ewe_helpers.write_config(config)
@@ -211,27 +211,27 @@ class ewe_helpers
         config['settings']['stats_enabled'] = enabled
         ewe_helpers.write_config(config)
     end
-    
+
     static def is_stats_enabled()
         var config = ewe_helpers.read_config()
         if !config['settings'] return false end
         return config['settings'].find('stats_enabled', false)
     end
-        
+
     static def update_stats(deviceId, button, action)
         if !ewe_helpers.is_stats_enabled() return end
-        
+
         var config = ewe_helpers.read_config()
         if !config.contains('stats') config['stats'] = {} end
         if !config['stats'].contains(deviceId) config['stats'][deviceId] = {} end
-        
+
         var button_key = 'button' + str(button)
         if !config['stats'][deviceId].contains(button_key)
             var hourly = []
             var daily = []
             for i:0..23 hourly.push(0) end
             for i:0..6 daily.push(0) end
-            
+
             config['stats'][deviceId][button_key] = {
                 'total_clicks': 0,
                 'first_used': tasmota.rtc()['local'],
@@ -241,19 +241,19 @@ class ewe_helpers
                 'daily': daily
             }
         end
-        
+
         var stats = config['stats'][deviceId][button_key]
         stats['total_clicks'] += 1
         stats['last_used'] = tasmota.rtc()['local']
-        
+
         if !stats['actions'].contains(action) stats['actions'][action] = 0 end
         stats['actions'][action] += 1
-        
+
         var hour = int(tasmota.strftime('%H', tasmota.rtc()['local']))
         var day = int(tasmota.strftime('%w', tasmota.rtc()['local']))
         if hour >= 0 && hour < 24 stats['hourly'][hour] += 1 end
         if day >= 0 && day < 7 stats['daily'][day] += 1 end
-        
+
         ewe_helpers.write_config(config)
     end
 
@@ -261,14 +261,14 @@ class ewe_helpers
         if !ewe_helpers.is_stats_enabled()
             return {'error': 'Statistics are disabled. Use EweStats ON to enable them'}
         end
-        
+
         var config = ewe_helpers.read_config()
         if !config.contains('stats') return nil end
         if !config['stats'].contains(deviceId) return nil end
-        
+
         var button_key = 'button' + str(button)
         if !config['stats'][deviceId].contains(button_key) return nil end
-        
+
         return config['stats'][deviceId][button_key]
     end
 
@@ -276,22 +276,22 @@ class ewe_helpers
         if type(params) != 'map'
             params = {}
         end
-        
+
         params['step'] = params.find('step', 20)
         if params['step'] < 1 || params['step'] > 100
             params['step'] = 20
         end
-        
+
         params['min'] = params.find('min', 0)
         if params['min'] < 0
             params['min'] = 0
         end
-        
+
         params['max'] = params.find('max', 100)
         if params['max'] < 0 || params['max'] > 1000
             params['max'] = 100
         end
-        
+
         return params
     end
 
@@ -398,11 +398,11 @@ class ewe_remote : Driver
 
     def test_button(d)
         if size(d) < 31 return nil end
-        
+
         var seed = d[20]
         var encrypted = []
         for i: 21..30 encrypted.push(d[i]) end
-        
+
         var decrypted = self.xor_decrypt(encrypted, seed)
         if size(decrypted) < 9 return nil end
 
@@ -427,12 +427,12 @@ class ewe_remote : Driver
     def handle_dimmer(binding, result, current_value, dimmer_params)
         var state = self.get_dimmer_state(result['device_id'], result['button'], binding['relay'])
         var current_time = tasmota.rtc()['local']
-        
+
         var dimmer_cmd = 'Dimmer'
         if tasmota.cmd('SetOption37', true)['SetOption37'] >= 128 && dimmer_params.contains('channel')
             dimmer_cmd = 'Dimmer' + str(dimmer_params['channel'])
         end
-        
+
         if result['action'] == 'single'
             if current_value <= dimmer_params['min']
                 tasmota.cmd(format('%s %d', dimmer_cmd, dimmer_params['max']))
@@ -459,10 +459,10 @@ class ewe_remote : Driver
                     state['direction'] = 'up'
                 end
             end
-    
+
             print(format('DBG: hold - moving dimmer %s (current: %d, last: %d, step: %d)', 
                 state['direction'], current_value, state['last_value'], dimmer_params['step']))
-    
+
             var new_value
             if state['direction'] == 'up'
                 new_value = current_value + dimmer_params['step']
@@ -475,19 +475,19 @@ class ewe_remote : Driver
                     new_value = dimmer_params['min']
                 end
             end
-    
+
             state['last_value'] = current_value
             state['last_time'] = current_time
-    
+
             if new_value != current_value
                 tasmota.cmd(format('%s %d', dimmer_cmd, new_value))
             end
         end
-        
+
         if result['action'] != 'hold' && binding.contains('last_action') && binding['last_action'] == 'hold'
             tasmota.cmd(format('%s %d', dimmer_cmd, current_value))
         end
-        
+
         binding['last_action'] = result['action']
     end
 
@@ -498,7 +498,7 @@ class ewe_remote : Driver
         ewe_helpers.update_stats(result['device_id'], result['button'], result['action'])
 
         var timestamp = tasmota.rtc()['local']
-        
+
         g_state.button = result['button']
         g_state.action = result['action']
         g_state.deviceId = result['device_id']
@@ -523,26 +523,26 @@ class ewe_remote : Driver
                                 binding['dimmer_params'] = {'step': 20, 'min': 0, 'max': 100}
                             end
                             var dimmer_params = binding['dimmer_params']
-                            
+
                             dimmer_params['max'] = 100
                             if dimmer_params['min'] < 0 dimmer_params['min'] = 0 end
                             if dimmer_params['step'] < 1 || dimmer_params['step'] > 50 dimmer_params['step'] = 20 end
-                            
+
                             print(format('DBG: Using dimmer params: %s', json.dump(dimmer_params)))
 
                             var current_value = 0
-                            
+
                             try
                                 var dimmer_response = tasmota.cmd('Dimmer', true)
                                 if type(dimmer_response) == 'instance'
                                     current_value = dimmer_response['Dimmer']
                                     print(format('DBG: current dimmer: %d', current_value))
                                 end
-                                
+
                             except .. as e
                                 print(format('ERR: unable to get values: %s', str(e)))
                             end
-                            
+
                             self.handle_dimmer(binding, result, current_value, dimmer_params)
 
                             var config = ewe_helpers.read_config()
@@ -631,7 +631,7 @@ class ewe_remote : Driver
             msg += format(
                 '{s}REMOTE SWITCH (%s){m}%s{e}',
                 btnType, dev
-            )    
+            )
 
             for btn: self.button_history[dev].keys()
                 var entry = self.button_history[dev][btn]
@@ -686,10 +686,10 @@ class ewe_remote : Driver
     def page_ewe()
         import webserver
         if !webserver.check_privileged_access() return nil end
-        
+
         webserver.content_start("Remote Configuration")
         webserver.content_send_style()
-        
+
         var config = ewe_helpers.read_config()
         if !config return nil end
 
@@ -700,7 +700,7 @@ class ewe_remote : Driver
                 setoption37 = so['SetOption37']
                 print(format('DBG: current setoption37: %d', setoption37))
             end
-        except .. 
+        except ..
             print('DBG: Error getting SetOption37')
         end
 
@@ -714,7 +714,7 @@ class ewe_remote : Driver
 
         var power = tasmota.get_power()
         var power_count = power ? size(power) : 0
-        
+
         for deviceId: devices.keys()
             var device = devices[deviceId]
             if !device continue end
@@ -743,16 +743,16 @@ class ewe_remote : Driver
                     '<div>Button %d</div>',
                     btn
                 ))
-                
+
                 var current_bindings = device.find('bindings', {})
                 var button_key = 'button' + str(btn)
-                
+
                 if current_bindings.contains(button_key)
                     var bindings = current_bindings[button_key]
                     for binding: bindings
-                        var output_text = binding['output_type'] == 'relay' ? 
+                        var output_text = binding['output_type'] == 'relay' ?
                             format('Relay %d', binding['relay']) :
-                            format('Dimmer %d [%d-%d step:%d]', 
+                            format('Dimmer %d [%d-%d step:%d]',
                                 binding['relay'],
                                 binding['dimmer_params']['min'],
                                 binding['dimmer_params']['max'],
@@ -795,7 +795,7 @@ class ewe_remote : Driver
                         '<option value="dimmer">Dimmer</option>' ..
                         '</select> => '
                     )
-                    
+
                     webserver.content_send(
                         '<span id="relay_select' + str(btn) + '_' + deviceId + '" style="display:inline-block">' ..
                         '<select id="relay' + str(btn) + '_' + deviceId + '">'
@@ -807,19 +807,19 @@ class ewe_remote : Driver
                         ))
                     end
                     webserver.content_send('</select></span>')
-            
+
                     webserver.content_send(
                         '<span id="channel_select' + str(btn) + '_' + deviceId + '" style="display:none">' ..
                         '<select id="channel' + str(btn) + '_' + deviceId + '">' ..
                         '<option value="0">All channels</option>' ..
-                        (setoption37 >= 128 ? 
+                        (setoption37 >= 128 ?
                             '<option value="1">RGB channels</option>' ..
                             '<option value="2">White channels</option>' ..
-                            '<option value="4">Linked lights</option>' 
+                            '<option value="4">Linked lights</option>'
                             : '') ..
                         '</select></span><br>'
                     )
-            
+
                     webserver.content_send(
                         '<label style="padding:10px;"><input type="checkbox" id="single' + str(btn) + '_' + deviceId + '" checked> Single</label>' ..
                         '<label style="padding:10px;"><input type="checkbox" id="double' + str(btn) + '_' + deviceId + '"> Double</label>' ..
@@ -831,11 +831,11 @@ class ewe_remote : Driver
                         '</span>' ..
                         '<button onclick="addBinding(\'' + deviceId + '\',' + str(btn) + ')">Add</button>'
                     )
-            
+
                     webserver.content_send('</div>')
                 end
             end
-            
+
             webserver.content_send(format(
                 '<div style="text-align:right; margin-top:10px">' ..
                 '<button onclick="if(confirm(\'Remove this remote?\')) fetch(\'cm?cmnd=EweRemoveDevice %s\').then(()=>window.location.reload())" ' ..
@@ -847,7 +847,7 @@ class ewe_remote : Driver
                 deviceId, col_button_delete, col_button_delete_hover, col_button_delete
             ))
         end
-        
+
         webserver.content_send(
             '<script>' ..
             'function updateAlias(deviceId) {' ..
@@ -886,7 +886,7 @@ class ewe_remote : Driver
             '}' ..
             '</script>'
         )
-        
+
         webserver.content_button(webserver.BUTTON_MAIN)
         webserver.content_stop()
     end
@@ -924,7 +924,7 @@ def cmd_add_device(cmd, idx, payload, payload_json)
     if string.find(payload, '_') > 0
         deviceId = string.split(payload, '_')[1]
     end
-    
+
     if deviceId == ''
         var config = ewe_helpers.read_config()
         if !config['devices'] || size(config['devices']) == 0
@@ -939,9 +939,9 @@ def cmd_add_device(cmd, idx, payload, payload_json)
         tasmota.resp_cmnd_str(json.dump(devices))
         return
     end
-    
+
     deviceId = string.split(deviceId, '[^0-9A-Fa-f]')[0]
-    
+
     ewe_helpers.add_device(deviceId)
     tasmota.resp_cmnd_str(deviceId)
 end
@@ -952,7 +952,7 @@ def cmd_remove_device(cmd, idx, payload, payload_json)
         tasmota.resp_cmnd_str('Please specify device ID')
         return
     end
-    
+
     if ewe_helpers.remove_device(deviceId)
         tasmota.resp_cmnd(string.format('{"%s": "Done"}', deviceId))
     else
@@ -965,14 +965,14 @@ def cmd_add_binding(cmd, idx, payload, payload_json)
     if size(parts) < 4
         return {'EweAddBinding': 'Invalid format. Use: deviceId_button_relay_actions_type[_step_min_max]'}
     end
-    
+
     var deviceId = parts[0]
     var button = int(parts[1])
     var relay = int(parts[2])
     var actions = string.split(parts[3], ',')
     var output_type = 'relay'
     var dimmer_params = nil
-    
+
     if size(parts) >= 5
         output_type = parts[4]
         if output_type == 'dimmer'
@@ -989,15 +989,15 @@ def cmd_add_binding(cmd, idx, payload, payload_json)
                         'max': int(parts[7])
                     }
                     print('DBG: Parsed dimmer params:', str(parts[5]), str(parts[6]), str(parts[7]))
-                except .. 
+                except ..
                     print('DBG: Error parsing dimmer params, using defaults')
                 end
             end
         end
     end
-    
+
     print('DBG: Adding binding with params:', str(dimmer_params))
-    
+
     if ewe_helpers.add_binding(deviceId, button, relay, actions, output_type, dimmer_params)
         tasmota.resp_cmnd_str('Binding added')
     else
@@ -1011,11 +1011,11 @@ def cmd_remove_binding(cmd, idx, payload, payload_json)
         tasmota.resp_cmnd_str('Invalid format. Use: deviceId_button_relay')
         return
     end
-    
+
     var deviceId = parts[0]
     var button = int(parts[1])
     var relay = int(parts[2])
-    
+
     if ewe_helpers.remove_binding(deviceId, button, relay)
         tasmota.resp_cmnd_str('Binding removed')
     else
@@ -1026,31 +1026,31 @@ end
 def cmd_set_topic_mode(cmd, idx, payload, payload_json)
     if payload == ''
         var config = ewe_helpers.get_topic_config()
-        tasmota.resp_cmnd(format("{\"Mode\":%d,\"Template\":\"%s\"}", 
-            config['mode'], 
+        tasmota.resp_cmnd(format("{\"Mode\":%d,\"Template\":\"%s\"}",
+            config['mode'],
             config['template']
         ))
         return
     end
-    
+
     var parts = string.split(payload, ' ')
     var mode = int(parts[0])
     var template = ''
-    
+
     if size(parts) > 1
         template = string.split(payload, ' ', 2)[1]
     end
-    
+
     if mode < 0 || mode > 3
         tasmota.resp_cmnd_str('Invalid mode (0-3)')
         return
     end
-    
+
     if mode == 3 && template == ''
         tasmota.resp_cmnd_str('Template required for mode 3. Available variables: %prefix%, %topic%, %deviceid%, %type%, %mac%, %shortmac%')
         return
     end
-    
+
     ewe_helpers.set_topic_config(mode, template)
     tasmota.resp_cmnd(format("{\"Mode\":%d,\"Template\":\"%s\"}", mode, template))
 end
@@ -1061,24 +1061,24 @@ def cmd_show_stats(cmd, idx, payload, payload_json)
         tasmota.resp_cmnd_str('Invalid format. Use: deviceId_button')
         return
     end
-    
+
     var stats = ewe_helpers.get_stats(parts[0], int(parts[1]))
     if !stats
         tasmota.resp_cmnd_str('No statistics available')
         return
     end
-    
+
     if stats.contains('error')
         tasmota.resp_cmnd_str(stats['error'])
         return
     end
-    
+
     tasmota.resp_cmnd(format(
         "{\"total\":%d," ..
         "\"first_used\":\"%s\"," ..
         "\"last_used\":\"%s\"," ..
         "\"actions\":%s," ..
-        "\"hourly\":%s," .. 
+        "\"hourly\":%s," ..
         "\"daily\":%s}",
         stats['total_clicks'],
         tasmota.strftime('%Y-%m-%d %H:%M:%S', stats['first_used']),
@@ -1095,7 +1095,7 @@ def cmd_set_stats(cmd, idx, payload, payload_json)
         tasmota.resp_cmnd_str(enabled ? 'ON' : 'OFF')
         return
     end
-    
+
     var enabled = payload == '1' || payload.toupper() == 'ON'
     ewe_helpers.set_stats_enabled(enabled)
     tasmota.resp_cmnd_str(enabled ? 'ON' : 'OFF')
@@ -1108,7 +1108,7 @@ def cmd_set_alias(cmd, idx, payload, payload_json)
             tasmota.resp_cmnd_str('No devices registered')
             return
         end
-        
+
         var response = {}
         for id: config['devices'].keys()
             response[id] = config['devices'][id].find('alias', '')
@@ -1116,16 +1116,16 @@ def cmd_set_alias(cmd, idx, payload, payload_json)
         tasmota.resp_cmnd(response)
         return
     end
-    
+
     var parts = string.split(payload, ' ', 2)
     if size(parts) != 2
         tasmota.resp_cmnd_str('Invalid format. Use: EweAlias <deviceId> <alias>')
         return
     end
-    
+
     var deviceId = parts[0]
     var alias = parts[1]
-    
+
     if ewe_helpers.set_device_alias(deviceId, alias)
         var response = {
             "DeviceId": deviceId,
