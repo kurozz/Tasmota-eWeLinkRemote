@@ -429,20 +429,42 @@ class ewe_remote : Driver
         var current_time = tasmota.rtc()['local']
 
         var dimmer_cmd = 'Dimmer'
-        if tasmota.cmd('SetOption37', true)['SetOption37'] >= 128 && dimmer_params.contains('channel')
-            dimmer_cmd = 'Dimmer' + str(dimmer_params['channel'])
+        if dimmer_params['max'] > 100
+            dimmer_cmd = 'CT'
         end
 
         if result['action'] == 'single'
-            if current_value <= dimmer_params['min']
-                tasmota.cmd(format('%s %d', dimmer_cmd, dimmer_params['max']))
+            var new_value
+            if result['button'] <= 3
+                new_value = current_value + dimmer_params['step']
+                if new_value > dimmer_params['max']
+                    new_value = dimmer_params['max']
+                end
+
+                state['direction'] = 'up'
             else
-                tasmota.cmd(format('%s %d', dimmer_cmd, dimmer_params['min']))
+                new_value = current_value - dimmer_params['step']
+                if new_value < dimmer_params['min']
+                    new_value = dimmer_params['min']
+                end
+
+                state['direction'] = 'down'
             end
-            state['direction'] = 'up'
+
+            var cmd = format('%s %d', dimmer_cmd, new_value)
+            tasmota.cmd(cmd)
+            print(format('DBG: single - %s', cmd))
         elif result['action'] == 'double'
-            tasmota.cmd(format('%s %d', dimmer_cmd, dimmer_params['max']))
-            state['direction'] = 'up'
+            var cmd
+            if result['button'] <= 3
+                cmd = format('%s %d', dimmer_cmd, dimmer_params['max'])
+                state['direction'] = 'up'
+            else
+                cmd = format('%s %d', dimmer_cmd, dimmer_params['min'])
+                state['direction'] = 'down'
+            end
+            tasmota.cmd(cmd)
+            print(format('DBG: double - %s', cmd))
         elif result['action'] == 'hold'
             if (current_time - state['last_time']) > 1
                 if current_value >= dimmer_params['max']
@@ -524,7 +546,7 @@ class ewe_remote : Driver
                             end
                             var dimmer_params = binding['dimmer_params']
 
-                            dimmer_params['max'] = 100
+                            # dimmer_params['max'] = 100
                             if dimmer_params['min'] < 0 dimmer_params['min'] = 0 end
                             if dimmer_params['step'] < 1 || dimmer_params['step'] > 50 dimmer_params['step'] = 20 end
 
@@ -533,10 +555,18 @@ class ewe_remote : Driver
                             var current_value = 0
 
                             try
-                                var dimmer_response = tasmota.cmd('Dimmer', true)
-                                if type(dimmer_response) == 'instance'
-                                    current_value = dimmer_response['Dimmer']
-                                    print(format('DBG: current dimmer: %d', current_value))
+                                if dimmer_params['max'] <= 100
+                                    var dimmer_response = tasmota.cmd('Dimmer', true)
+                                    if type(dimmer_response) == 'instance'
+                                        current_value = dimmer_response['Dimmer']
+                                        print(format('DBG: current dimmer: %d', current_value))
+                                    end
+                                else
+                                    var dimmer_response = tasmota.cmd('CT', true)
+                                    if type(dimmer_response) == 'instance'
+                                        current_value = dimmer_response['CT']
+                                        print(format('DBG: current CT: %d', current_value))
+                                    end
                                 end
 
                             except .. as e
@@ -815,7 +845,8 @@ class ewe_remote : Driver
                         (setoption37 >= 128 ?
                             '<option value="1">RGB channels</option>' ..
                             '<option value="2">White channels</option>' ..
-                            '<option value="4">Linked lights</option>'
+                            '<option value="4">Linked lights</option>' ..
+                            '<option value="128">CT</option>'
                             : '') ..
                         '</select></span><br>'
                     )
